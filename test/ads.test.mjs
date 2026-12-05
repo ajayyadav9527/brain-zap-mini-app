@@ -10,8 +10,8 @@ function memoryStorage() {
   return { getItem: (key) => values.get(key) ?? null, setItem: (key, value) => values.set(key, String(value)) };
 }
 
-test('Monetag completed promise and valued events count as completed rewards', () => {
-  assert.equal(completedMonetagReward(undefined), true);
+test('only Monetag valued events count as completed rewards', () => {
+  assert.equal(completedMonetagReward(undefined), false);
   assert.equal(completedMonetagReward({ reward_event_type: 'valued' }), true);
   for (const result of [{ reward_event_type: 'closed' }, { reward_event_type: 'skip' }, { done: true }, null]) {
     assert.equal(completedMonetagReward(result), false);
@@ -46,7 +46,8 @@ test('a valued event grants completion and stores cooldown; skipped ads do not',
   try {
     const result = await showMonetagRewarded({ zone: '12345678', requestVar: 'brain_zap_bonus_coins', now: 10, storage });
     assert.equal(result.completed, true);
-    assert.equal(payload, undefined);
+    assert.equal(payload.requestVar, 'brain_zap_bonus_coins');
+    assert.ok(payload.ymid);
     assert.equal(canShowRewardedAd(Date.now(), storage), false);
   } finally {
     if (originalWindow === undefined) delete globalThis.window;

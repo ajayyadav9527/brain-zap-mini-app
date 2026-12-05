@@ -22,9 +22,9 @@ export function markRewardedAdValued(now = Date.now(), storage = sessionStore())
 }
 
 export function completedMonetagReward(result) {
-  // Monetag's TMA Rewarded Interstitial promise resolves on a completed view
-  // and does not return a result object. Some SDK versions report `valued`.
-  return result === undefined || result?.reward_event_type === 'valued';
+  // Monetag's promise also resolves on an early close. Only a valued event
+  // from the SDK is proof that the rewarded view completed.
+  return result?.reward_event_type === 'valued';
 }
 
 export function isMonetagConfigured(zone = MONETAG_ZONE) {
@@ -74,8 +74,9 @@ export async function showMonetagRewarded({ zone = MONETAG_ZONE, requestVar = 'b
   try {
     const show = await loadShowFunction(zone);
     const ymid = globalThis.crypto?.randomUUID?.() || `${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
-    // TMA's generated API is show_ZONE() (no generic config argument).
-    const result = await show();
+    // The generated TMA API accepts tracking options, not a generic format
+    // selector. The result distinguishes a valued view from an early close.
+    const result = await show({ ymid, requestVar });
     if (completedMonetagReward(result)) {
       markRewardedAdValued(Date.now(), storage);
       return { completed: true, reward_event_type: 'valued' };
