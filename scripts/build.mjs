@@ -1,7 +1,8 @@
 import { mkdir, copyFile, rm } from 'node:fs/promises';
 import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const root = resolve(import.meta.dirname, '..');
+const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const dist = resolve(root, 'dist');
 const files = ['index.html', 'style.css', 'app.js', 'game-logic.js', 'icon.svg', 'manifest.webmanifest', 'robots.txt', 'sitemap.xml'];
 await rm(dist, { recursive: true, force: true });
