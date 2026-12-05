@@ -24,11 +24,11 @@ Publish the static URL, then register it as the bot’s Main Mini App/Menu Butto
 
 ## Rewarded ads
 
-Brain Zap includes an optional Monetag rewarded-interstitial flow for 20 home-screen coins or three extra Screw Drop toolbox spaces. It loads only after a Telegram player taps **Watch ad** and awards only when Monetag returns `reward_event_type: valued`; skips, closed ads, and SDK failures award nothing. The app enforces a 60-second cooldown. Ads do not load in a normal web browser.
+Brain Zap includes an optional Monetag rewarded-interstitial flow for 20 home-screen coins or three extra Screw Drop toolbox spaces. It loads only after a Telegram player taps **Watch ad**, sends a unique `ymid` and placement `requestVar`, and awards only when Monetag returns `reward_event_type: valued`. Monetag's promise can also resolve after an early close, so a plain resolved promise does not grant a reward. The app enforces a 60-second cooldown. Ads do not load in a normal web browser.
 
-Brain Zap has its own Monetag TMA main SDK zone (`12430617`) registered for `@BrainZapAjayBot`. The SDK loads only after a Telegram player taps **Watch ad**, then uses Monetag's generated `show_12430617()` rewarded-interstitial API. A resolved rewarded-interstitial promise completes the local practice reward; rejected/failed requests award nothing. The app enforces a 60-second cooldown. These are local practice rewards, not cash or paid inventory. Postbacks are not configured, so this client-side reward flow is not tamper-proof. Telegram Stars purchases remain disabled until a Brain Zap payment backend is configured.
+Brain Zap uses its own Monetag TMA main SDK zone (`12430617`) registered for `@BrainZapAjayBot`; it does not reuse another game's zone. These are local practice rewards, not cash or paid inventory. Monetag's default rewarded-event confirmation is used, but a Brain Zap-owned server postback is not configured, so this client-side reward flow is not tamper-proof. Telegram Stars purchases remain disabled until a Brain Zap payment backend is configured.
 
-Adsterra is not integrated: its current publisher UI offers website ad units/Smartlinks and no Telegram Mini App SDK. No forced ads or Smartlinks are embedded in gameplay.
+Adsterra is not integrated because the logged-in publisher dashboard provides website ad units and Smartlinks, but no Telegram Mini App SDK. No forced formats or Smartlinks are embedded in gameplay.
 
 ## Reference
 
