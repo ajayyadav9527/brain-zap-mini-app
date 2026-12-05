@@ -10,22 +10,23 @@ function memoryStorage() {
   return { getItem: (key) => values.get(key) ?? null, setItem: (key, value) => values.set(key, String(value)) };
 }
 
-test('only Monetag valued events count as completed rewards', () => {
+test('Monetag completed promise and valued events count as completed rewards', () => {
+  assert.equal(completedMonetagReward(undefined), true);
   assert.equal(completedMonetagReward({ reward_event_type: 'valued' }), true);
   for (const result of [{ reward_event_type: 'closed' }, { reward_event_type: 'skip' }, { done: true }, null]) {
     assert.equal(completedMonetagReward(result), false);
   }
 });
 
-test('an unconfigured Brain Zap zone never requests an ad', async () => {
-  const result = await showMonetagRewarded({ storage: memoryStorage() });
+test('an unconfigured zone never requests an ad', async () => {
+  const result = await showMonetagRewarded({ zone: '', storage: memoryStorage() });
   assert.equal(result.completed, false);
   assert.equal(result.reward_event_type, 'unconfigured');
 });
 
-test('Brain Zap waits for its own Monetag TMA zone and keeps a 60 second cooldown', () => {
-  assert.equal(MONETAG_ZONE, '');
-  assert.equal(isMonetagConfigured(), false);
+test('Brain Zap uses its own Monetag TMA zone and keeps a 60 second cooldown', () => {
+  assert.equal(MONETAG_ZONE, '12430617');
+  assert.equal(isMonetagConfigured(), true);
   assert.equal(isMonetagConfigured('12345678'), true);
   assert.equal(isMonetagConfigured('0'), false);
   assert.equal(isMonetagConfigured('Orbit123'), false);
@@ -45,9 +46,7 @@ test('a valued event grants completion and stores cooldown; skipped ads do not',
   try {
     const result = await showMonetagRewarded({ zone: '12345678', requestVar: 'brain_zap_bonus_coins', now: 10, storage });
     assert.equal(result.completed, true);
-    assert.equal(payload.type, 'end');
-    assert.equal(payload.requestVar, 'brain_zap_bonus_coins');
-    assert.ok(payload.ymid);
+    assert.equal(payload, undefined);
     assert.equal(canShowRewardedAd(Date.now(), storage), false);
   } finally {
     if (originalWindow === undefined) delete globalThis.window;

@@ -1,4 +1,5 @@
-export const MONETAG_ZONE = '';
+// Main SDK zone created specifically for @BrainZapAjayBot in Monetag.
+export const MONETAG_ZONE = '12430617';
 export const MONETAG_SDK_URL = 'https://libtl.com/sdk.js';
 export const REWARDED_AD_COOLDOWN_MS = 60_000;
 
@@ -21,7 +22,9 @@ export function markRewardedAdValued(now = Date.now(), storage = sessionStore())
 }
 
 export function completedMonetagReward(result) {
-  return result?.reward_event_type === 'valued';
+  // Monetag's TMA Rewarded Interstitial promise resolves on a completed view
+  // and does not return a result object. Some SDK versions report `valued`.
+  return result === undefined || result?.reward_event_type === 'valued';
 }
 
 export function isMonetagConfigured(zone = MONETAG_ZONE) {
@@ -71,7 +74,8 @@ export async function showMonetagRewarded({ zone = MONETAG_ZONE, requestVar = 'b
   try {
     const show = await loadShowFunction(zone);
     const ymid = globalThis.crypto?.randomUUID?.() || `${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
-    const result = await show({ type: 'end', ymid, requestVar, timeout: 10 });
+    // TMA's generated API is show_ZONE() (no generic config argument).
+    const result = await show();
     if (completedMonetagReward(result)) {
       markRewardedAdValued(Date.now(), storage);
       return { completed: true, reward_event_type: 'valued' };

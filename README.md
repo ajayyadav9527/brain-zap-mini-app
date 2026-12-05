@@ -26,7 +26,9 @@ Publish the static URL, then register it as the bot’s Main Mini App/Menu Butto
 
 Brain Zap includes an optional Monetag rewarded-interstitial flow for 20 home-screen coins or three extra Screw Drop toolbox spaces. It loads only after a Telegram player taps **Watch ad** and awards only when Monetag returns `reward_event_type: valued`; skips, closed ads, and SDK failures award nothing. The app enforces a 60-second cooldown. Ads do not load in a normal web browser.
 
-The Monetag zone is intentionally unset. Monetag requires one main SDK zone per Telegram Mini App, so Brain Zap needs its own zone from the publisher dashboard; reusing another game's zone could misattribute impressions. Set `MONETAG_ZONE` in `ads.js` to that numeric main zone before rewards activate. These are local practice rewards, not cash or paid inventory. Postbacks are not configured, so this client-side reward flow is not tamper-proof. Telegram Stars purchases remain disabled until a Brain Zap payment backend is configured.
+Brain Zap has its own Monetag TMA main SDK zone (`12430617`) registered for `@BrainZapAjayBot`. The SDK loads only after a Telegram player taps **Watch ad**, then uses Monetag's generated `show_12430617()` rewarded-interstitial API. A resolved rewarded-interstitial promise completes the local practice reward; rejected/failed requests award nothing. The app enforces a 60-second cooldown. These are local practice rewards, not cash or paid inventory. Postbacks are not configured, so this client-side reward flow is not tamper-proof. Telegram Stars purchases remain disabled until a Brain Zap payment backend is configured.
+
+Adsterra is not integrated: its current publisher UI offers website ad units/Smartlinks and no Telegram Mini App SDK. No forced ads or Smartlinks are embedded in gameplay.
 
 ## Reference
 
