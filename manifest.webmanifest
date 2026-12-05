@@ -1,0 +1,13 @@
+{
+  "name": "Brain Zap — Puzzle Club",
+  "short_name": "Brain Zap",
+  "description": "Four quick puzzles, daily goals, and score challenges.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#e8f3ed",
+  "theme_color": "#e8f3ed",
+  "icons": [
+    { "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
