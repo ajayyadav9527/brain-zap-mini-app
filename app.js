@@ -3,7 +3,7 @@ import {
   createSortLevel, createTapLevel, dropFruit, getDailyKey, parseChallenge,
   pourColor, removeScrew, removeTapBlock
 } from './game-logic.js';
-import { canShowRewardedAd, showMonetagRewarded } from './ads.js';
+import { canShowRewardedAd, isMonetagConfigured, showMonetagRewarded } from './ads.js';
 
 const APP_KEY = 'brain-zap-save-v1';
 const MODES = {
@@ -242,7 +242,7 @@ function homeContent() {
   </section>
   <section class="daily-card"><span class="daily-symbol" aria-hidden="true">🎁</span><div class="daily-copy"><strong>Daily gift</strong><p>${giftAvailable ? 'A little boost for today’s puzzles.' : 'You picked up today’s gift.'}</p></div><button class="secondary-button" type="button" data-action="gift" ${giftAvailable ? '' : 'disabled'}>${giftAvailable ? 'Claim 20' : 'Claimed'}</button></section>
   <section class="daily-card"><span class="daily-symbol" aria-hidden="true">🎡</span><div class="daily-copy"><strong>Daily spin</strong><p>${save.spinKey === getDailyKey() ? 'One spin saved for tomorrow.' : 'Spin once for a free coin prize.'}</p></div><button class="secondary-button" type="button" data-action="spin" ${save.spinKey === getDailyKey() ? 'disabled' : ''}>${save.spinKey === getDailyKey() ? 'Done' : 'Spin'}</button></section>
-  ${isTelegramMiniApp ? `<section class="reward-card"><span class="reward-symbol" aria-hidden="true">▶</span><div class="daily-copy"><strong>Optional ad reward</strong><p>Watch a rewarded ad for 20 coins. No reward for a skip.</p></div><button class="secondary-button" type="button" data-action="reward-coins" ${adBusy ? 'disabled' : ''}>${adBusy ? 'Loading…' : 'Watch ad'}</button></section>` : ''}
+  ${isTelegramMiniApp ? `<section class="reward-card"><span class="reward-symbol" aria-hidden="true">▶</span><div class="daily-copy"><strong>${isMonetagConfigured() ? 'Optional ad reward' : 'Ads setup needed'}</strong><p>${isMonetagConfigured() ? 'Watch a rewarded ad for 20 coins. No reward for a skip.' : 'Add Brain Zap’s own Monetag zone to enable rewarded ads.'}</p></div><button class="secondary-button" type="button" data-action="reward-coins" ${adBusy || !isMonetagConfigured() ? 'disabled' : ''}>${adBusy ? 'Loading…' : isMonetagConfigured() ? 'Watch ad' : 'Unavailable'}</button></section>` : ''}
   <p class="fine-print">Free to play. Progress is saved on this device${tg ? ' and stays yours in this Telegram session' : ''}.</p>`;
 }
 
@@ -261,7 +261,7 @@ function gamePage(mode) {
   if (mode === 'screw') {
     instruction = 'Free the top plank first. Match three screws to clear them.';
     board = screwBoard(game);
-    actions = `<button class="secondary-button" type="button" data-action="undo-screw" ${!game.undoAvailable || !undoSnapshot || over ? 'disabled' : ''}>Undo one move</button><button class="secondary-button" type="button" data-action="reward-slot" ${!isTelegramMiniApp || adBusy || over || game.tray.length < 5 || game.trayBoostUsed ? 'disabled' : ''}>${game.trayBoostUsed ? 'Extra space used' : 'Watch ad · +3 slots'}</button>`;
+    actions = `<button class="secondary-button" type="button" data-action="undo-screw" ${!game.undoAvailable || !undoSnapshot || over ? 'disabled' : ''}>Undo one move</button><button class="secondary-button" type="button" data-action="reward-slot" ${!isTelegramMiniApp || !isMonetagConfigured() || adBusy || over || game.tray.length < 5 || game.trayBoostUsed ? 'disabled' : ''}>${game.trayBoostUsed ? 'Extra space used' : isMonetagConfigured() ? 'Watch ad · +3 slots' : 'Ad zone unavailable'}</button>`;
   } else if (mode === 'tap') {
     instruction = 'Tap a block only when its arrow has a clear path out.';
     board = tapBoard(game);
@@ -279,7 +279,7 @@ function gamePage(mode) {
     board = `<div class="game-over"><span class="daily-symbol">${game.status === 'won' ? '✳' : '↻'}</span><h2>${game.status === 'won' ? 'Puzzle solved!' : 'Room for one more try.'}</h2><p>${game.status === 'won' ? 'You earned 30 coins and 40 XP.' : 'Your progress is safe. Restart this level and try a new move.'}${challenge && game.score >= challenge ? ' Your friend’s score is beat.' : ''}</p><button class="primary-button" type="button" data-action="next-level">${game.status === 'won' ? 'Next level' : 'Try again'}</button><button class="secondary-button" type="button" data-action="share-score">Challenge a friend</button></div>`;
     actions = '';
   }
-  return `${shellHeader(game)}${challengeNote}<p class="game-instructions">${instruction}</p><section class="game-board" aria-label="${escapeHtml(MODES[mode].name)} puzzle">${board}</section><div class="game-actions">${actions}</div><p class="game-note" aria-live="polite">${escapeHtml(lastNote)}</p>${mode === 'screw' ? '<p id="reward-off-note" class="fine-print">An optional rewarded ad adds three toolbox spaces only after Monetag confirms completion. Free undo is always available once per level.</p>' : ''}`;
+  return `${shellHeader(game)}${challengeNote}<p class="game-instructions">${instruction}</p><section class="game-board" aria-label="${escapeHtml(MODES[mode].name)} puzzle">${board}</section><div class="game-actions">${actions}</div><p class="game-note" aria-live="polite">${escapeHtml(lastNote)}</p>${mode === 'screw' ? `<p id="reward-off-note" class="fine-print">${isMonetagConfigured() ? 'An optional rewarded ad adds three toolbox spaces only after Monetag confirms completion.' : 'Brain Zap’s rewarded ad is inactive until its own Monetag zone is configured.'} Free undo is always available once per level.</p>` : ''}`;
 }
 
 function screwBoard(game) {
@@ -583,6 +583,7 @@ root.addEventListener('click', (event) => {
 
 async function runRewardedAd(requestVar, reward, successMessage) {
   if (!isTelegramMiniApp) return showToast('Rewarded ads are available when Brain Zap is opened in Telegram.');
+  if (!isMonetagConfigured()) return showToast('Brain Zap ads are not configured yet.');
   if (adBusy) return;
   if (!canShowRewardedAd()) return showToast('Please wait a little before watching another rewarded ad.');
   const session = gameSession;

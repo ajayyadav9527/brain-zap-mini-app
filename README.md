@@ -24,9 +24,9 @@ Publish the static URL, then register it as the bot’s Main Mini App/Menu Butto
 
 ## Rewarded ads
 
-Brain Zap loads the existing Monetag TMA zone used by Orbit Merge only after a Telegram player taps **Watch ad**. Players can opt in for 20 coins on the home screen or three extra toolbox spaces in Screw Drop. Rewards are added only when Monetag returns `reward_event_type: valued`; skips, closed ads, and SDK failures award nothing. The app enforces a 60-second cooldown. Ads do not load in a normal web browser.
+Brain Zap includes an optional Monetag rewarded-interstitial flow for 20 home-screen coins or three extra Screw Drop toolbox spaces. It loads only after a Telegram player taps **Watch ad** and awards only when Monetag returns `reward_event_type: valued`; skips, closed ads, and SDK failures award nothing. The app enforces a 60-second cooldown. Ads do not load in a normal web browser.
 
-These are local practice rewards; they are not cash or paid inventory. Monetag postbacks are not configured for Brain Zap, so this client-side reward flow is not tamper-proof. Telegram Stars purchases remain disabled until a Brain Zap payment backend is configured.
+The Monetag zone is intentionally unset. Monetag requires one main SDK zone per Telegram Mini App, so Brain Zap needs its own zone from the publisher dashboard; reusing another game's zone could misattribute impressions. Set `MONETAG_ZONE` in `ads.js` to that numeric main zone before rewards activate. These are local practice rewards, not cash or paid inventory. Postbacks are not configured, so this client-side reward flow is not tamper-proof. Telegram Stars purchases remain disabled until a Brain Zap payment backend is configured.
 
 ## Reference
 

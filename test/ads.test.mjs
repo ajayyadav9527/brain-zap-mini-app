@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   canShowRewardedAd, completedMonetagReward, markRewardedAdValued,
-  MONETAG_ZONE, REWARDED_AD_COOLDOWN_MS, showMonetagRewarded
+  isMonetagConfigured, MONETAG_ZONE, REWARDED_AD_COOLDOWN_MS, showMonetagRewarded
 } from '../ads.js';
 
 function memoryStorage() {
@@ -17,8 +17,18 @@ test('only Monetag valued events count as completed rewards', () => {
   }
 });
 
-test('rewarded ads use the Orbit Merge Monetag TMA zone and a 60 second cooldown', () => {
-  assert.equal(MONETAG_ZONE, '12304789');
+test('an unconfigured Brain Zap zone never requests an ad', async () => {
+  const result = await showMonetagRewarded({ storage: memoryStorage() });
+  assert.equal(result.completed, false);
+  assert.equal(result.reward_event_type, 'unconfigured');
+});
+
+test('Brain Zap waits for its own Monetag TMA zone and keeps a 60 second cooldown', () => {
+  assert.equal(MONETAG_ZONE, '');
+  assert.equal(isMonetagConfigured(), false);
+  assert.equal(isMonetagConfigured('12345678'), true);
+  assert.equal(isMonetagConfigured('0'), false);
+  assert.equal(isMonetagConfigured('Orbit123'), false);
   assert.equal(REWARDED_AD_COOLDOWN_MS, 60_000);
   const storage = memoryStorage();
   assert.equal(canShowRewardedAd(100_000, storage), true);
@@ -31,11 +41,9 @@ test('a valued event grants completion and stores cooldown; skipped ads do not',
   const storage = memoryStorage();
   const originalWindow = globalThis.window;
   let payload;
-  globalThis.window = {
-    [`show_${MONETAG_ZONE}`]: async (request) => { payload = request; return { reward_event_type: 'valued' }; }
-  };
+  globalThis.window = { show_12345678: async (request) => { payload = request; return { reward_event_type: 'valued' }; } };
   try {
-    const result = await showMonetagRewarded({ requestVar: 'brain_zap_bonus_coins', now: 10, storage });
+    const result = await showMonetagRewarded({ zone: '12345678', requestVar: 'brain_zap_bonus_coins', now: 10, storage });
     assert.equal(result.completed, true);
     assert.equal(payload.type, 'end');
     assert.equal(payload.requestVar, 'brain_zap_bonus_coins');
@@ -50,9 +58,9 @@ test('a valued event grants completion and stores cooldown; skipped ads do not',
 test('a skipped ad does not grant completion or start cooldown', async () => {
   const storage = memoryStorage();
   const originalWindow = globalThis.window;
-  globalThis.window = { [`show_${MONETAG_ZONE}`]: async () => ({ reward_event_type: 'closed' }) };
+  globalThis.window = { show_12345678: async () => ({ reward_event_type: 'closed' }) };
   try {
-    const result = await showMonetagRewarded({ storage });
+    const result = await showMonetagRewarded({ zone: '12345678', storage });
     assert.equal(result.completed, false);
     assert.equal(canShowRewardedAd(Date.now(), storage), true);
   } finally {

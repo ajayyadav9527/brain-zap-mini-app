@@ -1,4 +1,4 @@
-export const MONETAG_ZONE = '12304789';
+export const MONETAG_ZONE = '';
 export const MONETAG_SDK_URL = 'https://libtl.com/sdk.js';
 export const REWARDED_AD_COOLDOWN_MS = 60_000;
 
@@ -24,8 +24,12 @@ export function completedMonetagReward(result) {
   return result?.reward_event_type === 'valued';
 }
 
-function loadShowFunction() {
-  const functionName = `show_${MONETAG_ZONE}`;
+export function isMonetagConfigured(zone = MONETAG_ZONE) {
+  return /^\d+$/.test(String(zone)) && Number(zone) > 0;
+}
+
+function loadShowFunction(zone) {
+  const functionName = `show_${zone}`;
   if (typeof globalThis.window?.[functionName] === 'function') return Promise.resolve(globalThis.window[functionName]);
   if (typeof document === 'undefined') return Promise.reject(new Error('Rewarded ads only run in a browser.'));
   if (sdkPromise) return sdkPromise;
@@ -34,7 +38,7 @@ function loadShowFunction() {
     const script = document.createElement('script');
     script.async = true;
     script.src = MONETAG_SDK_URL;
-    script.dataset.zone = MONETAG_ZONE;
+    script.dataset.zone = zone;
     script.dataset.sdk = functionName;
     let timer;
     const fail = (message) => {
@@ -57,12 +61,15 @@ function loadShowFunction() {
   return sdkPromise;
 }
 
-export async function showMonetagRewarded({ requestVar = 'brain_zap_bonus_coins', now = Date.now(), storage = sessionStore() } = {}) {
+export async function showMonetagRewarded({ zone = MONETAG_ZONE, requestVar = 'brain_zap_bonus_coins', now = Date.now(), storage = sessionStore() } = {}) {
+  if (!isMonetagConfigured(zone)) {
+    return { completed: false, reward_event_type: 'unconfigured', reason: 'Brain Zap ads are not configured yet.' };
+  }
   if (!canShowRewardedAd(now, storage)) {
     return { completed: false, reward_event_type: 'cooldown', reason: 'Please wait a little before watching another rewarded ad.' };
   }
   try {
-    const show = await loadShowFunction();
+    const show = await loadShowFunction(zone);
     const ymid = globalThis.crypto?.randomUUID?.() || `${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
     const result = await show({ type: 'end', ymid, requestVar, timeout: 10 });
     if (completedMonetagReward(result)) {
