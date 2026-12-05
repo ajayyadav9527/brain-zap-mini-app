@@ -26,6 +26,16 @@ test('screw tray end state is failed and an absent screw cannot change the board
   assert.equal(removeScrew(game, 'missing').removed, false);
 });
 
+test('a rewarded tray extension uses its expanded capacity before losing', () => {
+  let game = createScrewLevel(1);
+  game.trayCapacity = 10;
+  game.rows = [{ id: 'extended', screws: Array.from({ length: 8 }, (_, i) => ({ id: `e${i}`, color: COLORS_FOR_TEST[i % 4] })) }, ...game.rows.slice(1)];
+  for (let i = 0; i < 8; i++) game = removeScrew(game, `e${i}`).game;
+  assert.equal(game.trayCapacity, 10);
+  assert.equal(game.status, 'playing');
+  assert.equal(game.tray.length, 8);
+});
+
 const COLORS_FOR_TEST = ['coral', 'blue', 'mint', 'gold'];
 
 test('tap-away permits open exit paths and blocks a piece behind another', () => {

@@ -22,9 +22,11 @@ The app has no runtime package dependencies. GitHub Pages serves the project roo
 
 Publish the static URL, then register it as the bot’s Main Mini App/Menu Button in BotFather. This repository does not contain a bot token or change BotFather settings. Score challenges use Telegram’s share picker and do not send until the player chooses a recipient.
 
-## Monetization status
+## Rewarded ads
 
-Paid coin packs and rewarded-video rewards are intentionally inactive. Configure a Brain Zap publisher placement and a Telegram Stars backend before turning either on. The game never awards coins for a skipped or unverified ad, and its shop only spends coins earned in play.
+Brain Zap loads the existing Monetag TMA zone used by Orbit Merge only after a Telegram player taps **Watch ad**. Players can opt in for 20 coins on the home screen or three extra toolbox spaces in Screw Drop. Rewards are added only when Monetag returns `reward_event_type: valued`; skips, closed ads, and SDK failures award nothing. The app enforces a 60-second cooldown. Ads do not load in a normal web browser.
+
+These are local practice rewards; they are not cash or paid inventory. Monetag postbacks are not configured for Brain Zap, so this client-side reward flow is not tamper-proof. Telegram Stars purchases remain disabled until a Brain Zap payment backend is configured.
 
 ## Reference
 

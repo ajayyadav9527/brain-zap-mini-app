@@ -1,0 +1,77 @@
+export const MONETAG_ZONE = '12304789';
+export const MONETAG_SDK_URL = 'https://libtl.com/sdk.js';
+export const REWARDED_AD_COOLDOWN_MS = 60_000;
+
+const COOLDOWN_KEY = 'brain_zap_rewarded_last_valued_ts';
+let sdkPromise;
+
+function sessionStore() {
+  try { return globalThis.sessionStorage; } catch { return null; }
+}
+
+export function canShowRewardedAd(now = Date.now(), storage = sessionStore()) {
+  try {
+    const lastValued = Number(storage?.getItem(COOLDOWN_KEY) || 0);
+    return !Number.isFinite(lastValued) || lastValued <= 0 || now - lastValued >= REWARDED_AD_COOLDOWN_MS;
+  } catch { return true; }
+}
+
+export function markRewardedAdValued(now = Date.now(), storage = sessionStore()) {
+  try { storage?.setItem(COOLDOWN_KEY, String(now)); } catch {}
+}
+
+export function completedMonetagReward(result) {
+  return result?.reward_event_type === 'valued';
+}
+
+function loadShowFunction() {
+  const functionName = `show_${MONETAG_ZONE}`;
+  if (typeof globalThis.window?.[functionName] === 'function') return Promise.resolve(globalThis.window[functionName]);
+  if (typeof document === 'undefined') return Promise.reject(new Error('Rewarded ads only run in a browser.'));
+  if (sdkPromise) return sdkPromise;
+
+  sdkPromise = new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.async = true;
+    script.src = MONETAG_SDK_URL;
+    script.dataset.zone = MONETAG_ZONE;
+    script.dataset.sdk = functionName;
+    let timer;
+    const fail = (message) => {
+      clearTimeout(timer);
+      script.onload = script.onerror = null;
+      script.remove();
+      sdkPromise = null;
+      reject(new Error(message));
+    };
+    timer = setTimeout(() => fail('Ad service timed out. Please try again later.'), 10_000);
+    script.onload = () => {
+      clearTimeout(timer);
+      const show = globalThis.window?.[functionName];
+      if (typeof show !== 'function') return fail('Ad service is unavailable right now.');
+      resolve(show);
+    };
+    script.onerror = () => fail('Ad service could not be loaded.');
+    document.head.append(script);
+  });
+  return sdkPromise;
+}
+
+export async function showMonetagRewarded({ requestVar = 'brain_zap_bonus_coins', now = Date.now(), storage = sessionStore() } = {}) {
+  if (!canShowRewardedAd(now, storage)) {
+    return { completed: false, reward_event_type: 'cooldown', reason: 'Please wait a little before watching another rewarded ad.' };
+  }
+  try {
+    const show = await loadShowFunction();
+    const ymid = globalThis.crypto?.randomUUID?.() || `${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+    const result = await show({ type: 'end', ymid, requestVar, timeout: 10 });
+    if (completedMonetagReward(result)) {
+      markRewardedAdValued(Date.now(), storage);
+      return { completed: true, reward_event_type: 'valued' };
+    }
+    return { completed: false, reward_event_type: result?.reward_event_type || 'closed', reason: 'The ad was not completed, so no reward was added.' };
+  } catch (error) {
+    sdkPromise = null;
+    return { completed: false, reward_event_type: 'error', reason: error?.message || 'Ad service is unavailable right now.' };
+  }
+}

@@ -29,6 +29,7 @@ export function createScrewLevel(level = 1) {
       screws: colors.map((color, index) => ({ id: `s${row}-${index}`, color }))
     })),
     tray: [],
+    trayCapacity: 7,
     score: 0,
     moves: 0,
     status: 'playing',
@@ -58,7 +59,7 @@ export function removeScrew(game, screwId) {
   }
   if (row.screws.length === 0) next.rowIndex += 1;
   if (next.rowIndex >= next.rows.length) next.status = 'won';
-  else if (next.tray.length >= 7) next.status = 'lost';
+  else if (next.tray.length >= (next.trayCapacity || 7)) next.status = 'lost';
   return { game: next, removed: true, matched };
 }
 

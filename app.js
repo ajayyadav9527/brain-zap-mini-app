@@ -3,6 +3,7 @@ import {
   createSortLevel, createTapLevel, dropFruit, getDailyKey, parseChallenge,
   pourColor, removeScrew, removeTapBlock
 } from './game-logic.js';
+import { canShowRewardedAd, showMonetagRewarded } from './ads.js';
 
 const APP_KEY = 'brain-zap-save-v1';
 const MODES = {
@@ -19,6 +20,7 @@ const SKINS = [
 ];
 const root = document.querySelector('#app');
 const tg = window.Telegram?.WebApp;
+const isTelegramMiniApp = Boolean(tg?.initData || tg?.initDataUnsafe?.user);
 try { tg?.ready?.(); tg?.expand?.(); } catch {}
 
 const telegramUser = tg?.initDataUnsafe?.user || null;
@@ -31,6 +33,8 @@ let sortHistory = [];
 let lastNote = '';
 let toastTimer = 0;
 let currentToast = '';
+let adBusy = false;
+let gameSession = 0;
 let challenge = parseChallenge(new URLSearchParams(location.search).get('challenge'));
 let challengeMode = new URLSearchParams(location.search).get('challengeMode') || 'screw';
 if (!MODES[challengeMode]) challengeMode = 'screw';
@@ -121,6 +125,7 @@ function writeRoute(params) {
 }
 
 function navigate(view = 'home') {
+  gameSession += 1;
   activeGame = null;
   undoSnapshot = null;
   sortHistory = [];
@@ -137,6 +142,7 @@ function makeGame(mode, level = save.levels[mode]) {
 
 function startGame(mode, level = save.levels[mode]) {
   if (!MODES[mode]) return;
+  gameSession += 1;
   save.lastMode = mode;
   persist();
   activeGame = makeGame(mode, safeInteger(level, 1, save.levels[mode]));
@@ -236,6 +242,7 @@ function homeContent() {
   </section>
   <section class="daily-card"><span class="daily-symbol" aria-hidden="true">🎁</span><div class="daily-copy"><strong>Daily gift</strong><p>${giftAvailable ? 'A little boost for today’s puzzles.' : 'You picked up today’s gift.'}</p></div><button class="secondary-button" type="button" data-action="gift" ${giftAvailable ? '' : 'disabled'}>${giftAvailable ? 'Claim 20' : 'Claimed'}</button></section>
   <section class="daily-card"><span class="daily-symbol" aria-hidden="true">🎡</span><div class="daily-copy"><strong>Daily spin</strong><p>${save.spinKey === getDailyKey() ? 'One spin saved for tomorrow.' : 'Spin once for a free coin prize.'}</p></div><button class="secondary-button" type="button" data-action="spin" ${save.spinKey === getDailyKey() ? 'disabled' : ''}>${save.spinKey === getDailyKey() ? 'Done' : 'Spin'}</button></section>
+  ${isTelegramMiniApp ? `<section class="reward-card"><span class="reward-symbol" aria-hidden="true">▶</span><div class="daily-copy"><strong>Optional ad reward</strong><p>Watch a rewarded ad for 20 coins. No reward for a skip.</p></div><button class="secondary-button" type="button" data-action="reward-coins" ${adBusy ? 'disabled' : ''}>${adBusy ? 'Loading…' : 'Watch ad'}</button></section>` : ''}
   <p class="fine-print">Free to play. Progress is saved on this device${tg ? ' and stays yours in this Telegram session' : ''}.</p>`;
 }
 
@@ -254,7 +261,7 @@ function gamePage(mode) {
   if (mode === 'screw') {
     instruction = 'Free the top plank first. Match three screws to clear them.';
     board = screwBoard(game);
-    actions = `<button class="secondary-button" type="button" data-action="undo-screw" ${!game.undoAvailable || !undoSnapshot || over ? 'disabled' : ''}>Undo one move</button><button class="secondary-button" type="button" data-action="reward-slot" disabled aria-describedby="reward-off-note">Extra tray space</button>`;
+    actions = `<button class="secondary-button" type="button" data-action="undo-screw" ${!game.undoAvailable || !undoSnapshot || over ? 'disabled' : ''}>Undo one move</button><button class="secondary-button" type="button" data-action="reward-slot" ${!isTelegramMiniApp || adBusy || over || game.tray.length < 5 || game.trayBoostUsed ? 'disabled' : ''}>${game.trayBoostUsed ? 'Extra space used' : 'Watch ad · +3 slots'}</button>`;
   } else if (mode === 'tap') {
     instruction = 'Tap a block only when its arrow has a clear path out.';
     board = tapBoard(game);
@@ -272,10 +279,11 @@ function gamePage(mode) {
     board = `<div class="game-over"><span class="daily-symbol">${game.status === 'won' ? '✳' : '↻'}</span><h2>${game.status === 'won' ? 'Puzzle solved!' : 'Room for one more try.'}</h2><p>${game.status === 'won' ? 'You earned 30 coins and 40 XP.' : 'Your progress is safe. Restart this level and try a new move.'}${challenge && game.score >= challenge ? ' Your friend’s score is beat.' : ''}</p><button class="primary-button" type="button" data-action="next-level">${game.status === 'won' ? 'Next level' : 'Try again'}</button><button class="secondary-button" type="button" data-action="share-score">Challenge a friend</button></div>`;
     actions = '';
   }
-  return `${shellHeader(game)}${challengeNote}<p class="game-instructions">${instruction}</p><section class="game-board" aria-label="${escapeHtml(MODES[mode].name)} puzzle">${board}</section><div class="game-actions">${actions}</div><p class="game-note" aria-live="polite">${escapeHtml(lastNote)}</p>${mode === 'screw' ? '<p id="reward-off-note" class="fine-print">Rewarded video is off until a Brain Zap ad placement is configured. Free undo is available once per level.</p>' : ''}`;
+  return `${shellHeader(game)}${challengeNote}<p class="game-instructions">${instruction}</p><section class="game-board" aria-label="${escapeHtml(MODES[mode].name)} puzzle">${board}</section><div class="game-actions">${actions}</div><p class="game-note" aria-live="polite">${escapeHtml(lastNote)}</p>${mode === 'screw' ? '<p id="reward-off-note" class="fine-print">An optional rewarded ad adds three toolbox spaces only after Monetag confirms completion. Free undo is always available once per level.</p>' : ''}`;
 }
 
 function screwBoard(game) {
+  const trayCapacity = game.trayCapacity || 7;
   const rows = game.rows.map((row, index) => {
     const isActive = index === game.rowIndex;
     const isCleared = index < game.rowIndex;
@@ -283,7 +291,7 @@ function screwBoard(game) {
       ? `<button class="screw-button" type="button" data-screw="${screw.id}" aria-label="Remove ${screw.color} screw"><span class="screw-head-large color-${screw.color}"></span></button>`
       : `<button class="screw-button" type="button" disabled aria-label="Covered screw. Clear the plank above first"><span class="screw-head-large color-${screw.color}"></span></button>`).join('')}</div>`;
   }).join('');
-  return `<div class="screw-level-board">${rows}</div><p class="tray-label">TOOLBOX · ${game.tray.length} / 7</p><div class="screw-tray" aria-label="Toolbox has ${game.tray.length} of 7 screws">${game.tray.map((color) => `<i class="tray-screw color-${color}" aria-label="${color}"></i>`).join('')}${Array.from({ length: Math.max(0, 7 - game.tray.length) }, () => '<i class="tray-empty" aria-hidden="true"></i>').join('')}</div>`;
+  return `<div class="screw-level-board">${rows}</div><p class="tray-label">TOOLBOX · ${game.tray.length} / ${trayCapacity}</p><div class="screw-tray" aria-label="Toolbox has ${game.tray.length} of ${trayCapacity} screws">${game.tray.map((color) => `<i class="tray-screw color-${color}" aria-label="${color}"></i>`).join('')}${Array.from({ length: Math.max(0, trayCapacity - game.tray.length) }, () => '<i class="tray-empty" aria-hidden="true"></i>').join('')}</div>`;
 }
 
 function tapBoard(game) {
@@ -543,6 +551,7 @@ function resetProgress() {
 }
 
 root.addEventListener('click', (event) => {
+  if (adBusy) return;
   const target = event.target.closest('button, a');
   if (!target) return;
   if (target.matches('[data-view]')) { event.preventDefault(); navigate(target.dataset.view); return; }
@@ -568,9 +577,48 @@ root.addEventListener('click', (event) => {
   else if (action === 'toggle-sound') { save.sound = !save.sound; persist(); render(); }
   else if (action === 'toggle-motion') { save.reduceMotion = !save.reduceMotion; persist(); render(); }
   else if (action === 'reset-save') resetProgress();
-  else if (action === 'reward-slot') showToast('Rewarded videos are not configured for Brain Zap yet.');
+  else if (action === 'reward-slot') void rewardExtraTray();
+  else if (action === 'reward-coins') void rewardCoins();
 });
 
-window.addEventListener('popstate', () => { activeGame = null; render(); });
+async function runRewardedAd(requestVar, reward, successMessage) {
+  if (!isTelegramMiniApp) return showToast('Rewarded ads are available when Brain Zap is opened in Telegram.');
+  if (adBusy) return;
+  if (!canShowRewardedAd()) return showToast('Please wait a little before watching another rewarded ad.');
+  const session = gameSession;
+  adBusy = true;
+  render();
+  try {
+    const result = await showMonetagRewarded({ requestVar });
+    if (result.completed && result.reward_event_type === 'valued') {
+      if (requestVar === 'brain_zap_extra_tray' && session !== gameSession) {
+        showToast('The ad finished after this puzzle changed, so the extra space was not applied.');
+      } else {
+        reward();
+        persist();
+        showToast(successMessage);
+      }
+    } else showToast(result.reason || 'The ad was not completed, so no reward was added.');
+  } catch (error) {
+    showToast(error?.message || 'Ad service is unavailable right now.');
+  } finally {
+    adBusy = false;
+    render();
+  }
+}
+
+function rewardCoins() {
+  return runRewardedAd('brain_zap_bonus_coins', () => { save.coins += 20; }, '20 bonus coins added.');
+}
+
+function rewardExtraTray() {
+  if (!activeGame || activeGame.kind !== 'screw' || activeGame.status !== 'playing' || activeGame.tray.length < 5 || activeGame.trayBoostUsed) return;
+  return runRewardedAd('brain_zap_extra_tray', () => {
+    activeGame.trayCapacity = (activeGame.trayCapacity || 7) + 3;
+    activeGame.trayBoostUsed = true;
+  }, 'Three extra toolbox spaces added.');
+}
+
+window.addEventListener('popstate', () => { gameSession += 1; activeGame = null; render(); });
 window.addEventListener('error', (event) => { if (event.message) console.error('Brain Zap runtime error:', event.message); });
 render();

@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const dist = resolve(root, 'dist');
-const files = ['index.html', 'style.css', 'app.js', 'game-logic.js', 'icon.svg', 'manifest.webmanifest', 'robots.txt', 'sitemap.xml'];
+const files = ['index.html', 'style.css', 'app.js', 'game-logic.js', 'ads.js', 'icon.svg', 'manifest.webmanifest', 'robots.txt', 'sitemap.xml'];
 await rm(dist, { recursive: true, force: true });
 await mkdir(dist, { recursive: true });
 await Promise.all(files.map((name) => copyFile(resolve(root, name), resolve(dist, name))));
